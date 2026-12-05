@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and packages the macOS runtime of chatterbox-server: the server
-# (ggml linked statically, so the folder holds one binary), the licences and
-# a manifest.json (file names, sizes, SHA-256, commit, backend), as a folder
+# (ggml linked statically, so the folder holds one binary), the dictionary
+# that reads Japanese kanji, the licences and a manifest.json (file names, sizes, SHA-256, commit, backend), as a folder
 # and a zip under dist/.
 #
 #   ./scripts/setup-ggml.sh                 # once: the pinned ggml and its patches
@@ -87,6 +87,13 @@ if otool -L "$BIN" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/Syst
     exit 1
 fi
 [ "$(lipo -archs "$BIN")" = "$OSX_ARCH" ] || { echo "wrong architecture: $(lipo -archs "$BIN")" >&2; exit 1; }
+
+# The dictionary that reads Japanese kanji, built from the pinned IPAdic
+# sources (downloaded once into build-ja-dict/, the result checked by hash).
+# The server loads it from beside itself.
+DICT="$SRC/build-ja-dict/chatterbox-ja.dict"
+python3 "$SRC/scripts/build-ja-dict.py" --fetch "$DICT"
+cp "$DICT" "$DIR/"
 
 # Licences: this project's, then one notices file with each dependency's.
 cp "$SRC/LICENSE" "$DIR/LICENSE-chatterbox.cpp.txt"

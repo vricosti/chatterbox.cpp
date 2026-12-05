@@ -127,6 +127,13 @@ struct Engine::Impl {
                 free_model();
                 throw std::runtime_error("Engine: unsupported language: " + opts.language);
             }
+            if (!opts.japanese_dict_path.empty()) {
+                std::string error;
+                if (!mtl_tok.load_japanese_dictionary(opts.japanese_dict_path, error)) {
+                    free_model();
+                    throw std::runtime_error("Engine: Japanese dictionary: " + error);
+                }
+            }
         }
 
         // Snapshot the built-in voice before anything overrides it.
@@ -929,6 +936,10 @@ std::vector<std::string> Engine::languages() const {
         if (pimpl_->mtl_tok.is_language_supported(l)) out.push_back(l);
     }
     return out;
+}
+
+bool Engine::japanese_kanji() const {
+    return pimpl_->is_mtl && pimpl_->mtl_tok.has_japanese_dictionary();
 }
 
 void Engine::cancel() {

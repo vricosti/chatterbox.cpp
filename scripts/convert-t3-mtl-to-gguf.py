@@ -54,7 +54,7 @@ ALLOW_PATTERNS = [
 
 # All language codes the *Python reference tokenizer* accepts. The C++
 # tokenizer in src/mtl_tokenizer.cpp handles 21 of them (zh without word
-# segmentation, ja in kana only); he and ru need preprocessing it does not
+# segmentation, ja with kanji when its dictionary is loaded); he and ru need preprocessing it does not
 # have (dicta / russian_text_stresser) and hard-error at runtime. See
 # mtl_tokenizer::supported_languages() for the runtime list.
 ALL_KNOWN_LANGUAGES = [

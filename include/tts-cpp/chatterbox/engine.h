@@ -107,6 +107,10 @@ struct EngineOptions {
     // left empty when every call passes SynthesisParams::language.  The
     // other three mirror ChatterboxMultilingualTTS.generate().
     std::string language;
+    // Optional: the dictionary that reads Japanese kanji (a file written by
+    // scripts/build-ja-dict.py).  Without it Japanese text is accepted in
+    // kana only.  A path that cannot be loaded fails the construction.
+    std::string japanese_dict_path;
     float cfg_weight   = 0.5f;
     float min_p        = 0.05f;
     float exaggeration = 0.5f;
@@ -246,6 +250,9 @@ public:
 
     // Language codes the loaded model accepts (empty for Turbo).
     std::vector<std::string> languages() const;
+
+    // True when Japanese text may hold kanji (a dictionary is loaded).
+    bool japanese_kanji() const;
 
     // Best-effort cancel of an in-flight synthesize() call on another
     // thread.  Safe to call concurrently with synthesize() or from any

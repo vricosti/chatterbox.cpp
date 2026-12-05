@@ -1,4 +1,5 @@
 #include "mtl_tokenizer.h"
+#include "mtl_japanese.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -478,9 +479,9 @@ static std::string cangjie_convert(const std::string & s) {
 }
 
 // Japanese: the reference turns kanji into hiragana with pykakasi and leaves
-// kana as they are.  No kanji dictionary is included here, so text in kana
-// is accepted and kanji are refused: the caller converts them first.  Same
-// range as the reference's is_kanji.  One known difference on kana: pykakasi
+// kana as they are.  The readings come from a dictionary file loaded at run
+// time (mtl_japanese.h); without it text in kana is accepted and kanji are
+// refused.  Same range as the reference's is_kanji.  One known difference on kana: pykakasi
 // repeats what precedes a kana iteration mark (U+309D, U+309E, U+30FD,
 // U+30FE); here the mark passes through.
 static bool has_kanji(const std::string & s) {
@@ -618,6 +619,13 @@ bool mtl_tokenizer::load_from_json(const std::string & json_blob) {
     return true;
 }
 
+bool mtl_tokenizer::load_japanese_dictionary(const std::string & path, std::string & error) {
+    auto reader = std::make_shared<ja_reader>();
+    if (!reader->load(path, error)) return false;
+    m_ja = std::move(reader);
+    return true;
+}
+
 bool mtl_tokenizer::load_from_file(const std::string & path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) {
@@ -708,6 +716,12 @@ std::vector<int32_t> mtl_tokenizer::encode(const std::string & text,
         }
     }
 
+    // Before the normalisation below: the dictionary's words are written
+    // with composed characters.
+    if (language_id == "ja" && m_ja) {
+        txt = m_ja->to_kana(txt);
+    }
+
     txt = utf8_lowercase(txt);
     txt = nfkd_normalize(txt);
 
@@ -716,12 +730,15 @@ std::vector<int32_t> mtl_tokenizer::encode(const std::string & text,
     } else if (language_id == "zh") {
         txt = cangjie_convert(txt);
     } else if (language_id == "ja") {
-        if (has_kanji(txt)) {
+        // With a dictionary, a kanji it could not read stays in the text
+        // (the model skips it) rather than failing the whole sentence.
+        if (!m_ja && has_kanji(txt)) {
             // invalid_argument: the text is at fault, not the engine (the
             // server answers 400).
             throw std::invalid_argument(
-                "mtl_tokenizer: Japanese text with kanji needs their readings, which this "
-                "build cannot look up: write the text in hiragana and katakana.");
+                "mtl_tokenizer: Japanese text with kanji needs their readings, and no "
+                "Japanese dictionary is loaded (chatterbox-ja.dict): write the text in "
+                "hiragana and katakana.");
         }
     }
     // "hi" needs nothing: the reference has no Hindi step either.

@@ -1,16 +1,25 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace tts_cpp::chatterbox::detail {
 
+class ja_reader;
+
 class mtl_tokenizer {
 public:
     bool load_from_json(const std::string & json_blob);
     bool load_from_file(const std::string & path);
+
+    // Loads the dictionary that reads Japanese kanji (a file written by
+    // scripts/build-ja-dict.py).  Without it Japanese text is accepted in
+    // kana only.  Returns false and fills `error` on failure.
+    bool load_japanese_dictionary(const std::string & path, std::string & error);
+    bool has_japanese_dictionary() const { return m_ja != nullptr; }
 
     // Encode text with optional language prefix. Returns token IDs.
     // Throws std::runtime_error on unsupported language, and
@@ -29,8 +38,9 @@ public:
     int32_t vocab_size() const;
 
     // Language codes this build tokenizes.  "zh" is rewritten as Cangjie
-    // codes without word segmentation, "ja" accepts kana only (see the
-    // notes in mtl_tokenizer.cpp); "he" and "ru" are not handled.
+    // codes without word segmentation, "ja" accepts kana only unless a
+    // dictionary is loaded (see the notes in mtl_tokenizer.cpp); "he" and
+    // "ru" are not handled.
     static const std::vector<std::string> & supported_languages();
 
     // Full list of language codes the Python reference tokenizer accepts.
@@ -49,6 +59,9 @@ private:
     std::vector<added_token> m_added_tokens;
 
     std::string m_unk_token = "[UNK]";
+
+    // Shared so that copies of the tokenizer use the one loaded dictionary.
+    std::shared_ptr<const ja_reader> m_ja;
 
     int32_t m_sot_id = -1;
     int32_t m_eot_id = -1;

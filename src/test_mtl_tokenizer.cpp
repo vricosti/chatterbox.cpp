@@ -1,18 +1,24 @@
 // Validation harness for the MTL tokenizer C++ port.
 //
 // Usage:
-//   ./build/test-mtl-tokenizer <tokenizer.json> <golden.json>
+//   ./build/test-mtl-tokenizer <tokenizer.json> <golden.json> [ja.dict]
+//   ./build/test-mtl-tokenizer --ja-kana <ja.dict> < lines.txt
+//
+// The second form prints each input line as the Japanese reader rewrites
+// it (kanji as hiragana), to compare its readings with another tool's.
 //
 // The golden JSON is produced by scripts/compare-mtl-tokenizer.py. If it is
 // missing, the test is skipped (returns 0) so CI can land the binary before
 // the fixtures arrive.
 
 #include "mtl_tokenizer.h"
+#include "mtl_japanese.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -229,8 +235,21 @@ static std::string format_ids(const std::vector<int32_t> & ids) {
 } // namespace
 
 int main(int argc, char ** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--ja-kana") {
+        ja_reader reader;
+        std::string error;
+        if (!reader.load(argv[2], error)) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            printf("%s\n", reader.to_kana(line).c_str());
+        }
+        return 0;
+    }
     if (argc < 3) {
-        fprintf(stderr, "usage: %s <tokenizer.json> <golden.json>\n", argv[0]);
+        fprintf(stderr, "usage: %s <tokenizer.json> <golden.json> [ja.dict]\n", argv[0]);
         return 1;
     }
     const std::string tok_path = argv[1];
@@ -240,6 +259,13 @@ int main(int argc, char ** argv) {
     if (!tok.load_from_file(tok_path)) {
         fprintf(stderr, "failed to load tokenizer from %s\n", tok_path.c_str());
         return 1;
+    }
+    if (argc > 3) {
+        std::string error;
+        if (!tok.load_japanese_dictionary(argv[3], error)) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
     }
     fprintf(stderr, "loaded tokenizer: vocab_size=%d sot=%d eot=%d unk=%d\n",
             tok.vocab_size(), tok.sot_id(), tok.eot_id(), tok.unk_id());

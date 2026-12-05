@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Packages the Windows x64 runtime of chatterbox-server: the server, the ggml
-  libraries, app-local copies of the Visual C++ runtime, the licences and a
+  libraries, the dictionary that reads Japanese kanji (needs Python),
+  app-local copies of the Visual C++ runtime, the licences and a
   manifest.json (file names, sizes, SHA-256, commit, backend), as a folder
   and a zip under dist\.
 
@@ -50,6 +51,14 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 
 Copy-Item (Join-Path $Build 'Release\chatterbox-server.exe') $dir
 Get-ChildItem (Join-Path $Build 'bin\Release') -Filter 'ggml*.dll' | Copy-Item -Destination $dir
+
+# The dictionary that reads Japanese kanji, built from the pinned IPAdic
+# sources (downloaded once into build-ja-dict\, the result checked by hash).
+# The server loads it from beside itself.
+$dict = Join-Path $src 'build-ja-dict\chatterbox-ja.dict'
+& python (Join-Path $src 'scripts\build-ja-dict.py') --fetch $dict
+if ($LASTEXITCODE -ne 0) { throw 'scripts\build-ja-dict.py failed' }
+Copy-Item $dict $dir
 
 # App-local Visual C++ runtime, so the server does not depend on the
 # redistributable being installed. vcomp140.dll only for an OpenMP build.

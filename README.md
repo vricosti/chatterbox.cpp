@@ -12,8 +12,10 @@ Ships both variants out of one binary, autodetected from GGUF metadata:
   natively: `en, es, fr, de, it, pt, nl, pl, tr, sv, da, fi, no, el, ms,
   sw, ar, ko, hi`; `zh` through the Cangjie table, without the reference's
   word segmentation (pkuseg), so its spaces between words are missing
-  unless the caller segments the text; `ja` for text in kana only (no kanji
-  dictionary: kanji are refused); `he/ru` stay on the backlog.
+  unless the caller segments the text; `ja` with kanji read through a
+  dictionary file built from IPAdic (`scripts/build-ja-dict.py`,
+  `--ja-dict`, or `chatterbox-ja.dict` beside `chatterbox-server`), in
+  kana only without it; `he/ru` stay on the backlog.
 
 End-to-end inference on a short sentence with voice cloning from an 11 s
 reference wav (T3 + S3Gen + HiFT, warm runs, excludes model load):

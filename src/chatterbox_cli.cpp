@@ -367,7 +367,8 @@ struct cli_params {
     // min_p=0.05, top_p=1.0 (top_k unused).
     float       cfg_weight   = 0.5f;   // classifier-free guidance strength
     float       min_p        = 0.05f;  // minimum-probability warp (0 = off)
-    std::string language;              // tier-1 lang code when variant = t3_mtl
+    std::string language;              // language code when variant = t3_mtl
+    std::string ja_dict;               // dictionary that reads Japanese kanji
     float       exaggeration = 0.5f;   // emotion_adv scalar (0..1)
 
     // Streaming synthesis (PROGRESS.md B1).  When > 0, speech tokens from
@@ -492,7 +493,9 @@ static void print_usage(const char * argv0) {
     fprintf(stderr, "multilingual (variant=t3_mtl) options:\n");
     fprintf(stderr, "  --language CODE         Required for t3_mtl GGUFs: en, es, fr, de, it, pt, nl,\n");
     fprintf(stderr, "                          pl, tr, sv, da, fi, no, el, ms, sw, ar, ko, hi, zh,\n");
-    fprintf(stderr, "                          ja (kana only: kanji are refused).\n");
+    fprintf(stderr, "                          ja (kana only without --ja-dict).\n");
+    fprintf(stderr, "  --ja-dict PATH          Dictionary that reads Japanese kanji\n");
+    fprintf(stderr, "                          (scripts/build-ja-dict.py).\n");
     fprintf(stderr, "\n");
     fprintf(stderr, "  --stream-chunk-tokens N Synthesize the wav in streaming chunks of N speech\n");
     fprintf(stderr, "                          tokens each (~1 s audio per 25-token chunk).  With\n");
@@ -627,6 +630,7 @@ static bool parse_args(int argc, char ** argv, cli_params & params) {
             }
         }
         else if (arg == "--language")       { auto v = next("--language");       if (!v) return false; params.language = v; }
+        else if (arg == "--ja-dict")        { auto v = next("--ja-dict");        if (!v) return false; params.ja_dict = v; }
         else if (arg == "--cfm-f16-kv-attn") { params.cfm_f16_kv_attn = true; }
         else if (arg == "--max-sentence-chars") { if (!parse_int("--max-sentence-chars", params.max_sentence_chars)) return false; }
         else if (arg == "--no-auto-split")  { params.max_sentence_chars = 0; }
@@ -1614,6 +1618,13 @@ int tts_cpp_cli_main(int argc, char ** argv) {
                 if (!mtl_tok.load_from_json(model.mtl_tokenizer_json)) {
                     fprintf(stderr, "error: failed to parse embedded MTL tokenizer\n");
                     return 1;
+                }
+                if (!params.ja_dict.empty()) {
+                    std::string error;
+                    if (!mtl_tok.load_japanese_dictionary(params.ja_dict, error)) {
+                        fprintf(stderr, "error: %s\n", error.c_str());
+                        return 1;
+                    }
                 }
                 if (params.language.empty()) {
                     fprintf(stderr,

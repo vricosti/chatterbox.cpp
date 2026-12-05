@@ -5,6 +5,13 @@
 //   chatterbox-server --model T3.gguf --s3gen-gguf S3GEN.gguf
 //                     [--host 127.0.0.1] [--port 8080] [--gpu | --cpu]
 //                     [--threads N] [--language CODE] [--verbose]
+//                     [--ja-dict PATH]
+//
+// Japanese: kanji are read with a dictionary (scripts/build-ja-dict.py),
+// taken from --ja-dict or, without the option, from chatterbox-ja.dict
+// beside the executable when that file exists.  Without a dictionary
+// Japanese text must be in kana (400 otherwise); /v1/capabilities says
+// which under "japanese_kanji".
 //
 // Access: when the environment variable CHATTERBOX_ACCESS_TOKEN is set,
 // every request must carry `Authorization: Bearer <token>`.  The token is
@@ -51,6 +58,9 @@
 #include <clocale>
 #include <shellapi.h>
 #endif
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -75,6 +85,7 @@ namespace {
 struct server_params {
     std::string model;
     std::string s3gen;
+    std::string ja_dict;
     std::string host = "127.0.0.1";
     int         port = 8080;
     int         n_gpu_layers = 0;
@@ -93,6 +104,8 @@ void usage(const char * argv0) {
         "  --n-gpu-layers N     same as --gpu when N > 0\n"
         "  --threads N          CPU threads (default: up to 4)\n"
         "  --language CODE      default language for the multilingual model\n"
+        "  --ja-dict PATH       dictionary that reads Japanese kanji (default:\n"
+        "                       chatterbox-ja.dict beside this program, if present)\n"
         "  --verbose            per-stage timings on stderr\n"
         "environment:\n"
         "  CHATTERBOX_ACCESS_TOKEN   when set, requests need Authorization: Bearer <token>\n",
@@ -130,6 +143,7 @@ bool parse_args(int argc, char ** argv, server_params & p) {
         else if (a == "--n-gpu-layers") { if (!next_int("--n-gpu-layers", p.n_gpu_layers)) return false; }
         else if (a == "--threads")      { if (!next_int("--threads", p.n_threads)) return false; }
         else if (a == "--language")     { auto v = next("--language");   if (!v) return false; p.language = v; }
+        else if (a == "--ja-dict")      { auto v = next("--ja-dict");    if (!v) return false; p.ja_dict = v; }
         else if (a == "--verbose")      { p.verbose = true; }
         else if (a == "--help" || a == "-h") { usage(argv[0]); std::exit(0); }
         else {
@@ -244,6 +258,30 @@ std::string voice_stamp(const voice_ref & v) {
 
 } // namespace
 
+// chatterbox-ja.dict beside the executable, or "" when there is none.
+std::string default_ja_dict() {
+    std::filesystem::path exe;
+#if defined(_WIN32)
+    std::wstring buf(32768, L'\0');
+    const DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD) buf.size());
+    if (n > 0 && n < buf.size()) exe = std::filesystem::path(buf.substr(0, n));
+#elif defined(__APPLE__)
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string buf(size, '\0');
+    if (_NSGetExecutablePath(buf.data(), &size) == 0) exe = std::filesystem::path(buf.c_str());
+#else
+    std::error_code ec;
+    exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
+    if (exe.empty()) return "";
+    std::error_code ec;
+    const std::filesystem::path dict = exe.parent_path() / "chatterbox-ja.dict";
+    if (!std::filesystem::is_regular_file(dict, ec)) return "";
+    // u8string: the engine opens narrow paths as UTF-8 (see utf8_args).
+    return dict.u8string();
+}
+
 #ifdef _WIN32
 // Paths arrive as UTF-8 in requests, and the command line may hold names
 // outside the ANSI code page: take the arguments from the wide command
@@ -293,6 +331,7 @@ int main(int argc, char ** argv) {
     opts.n_gpu_layers    = params.n_gpu_layers;
     opts.n_threads       = params.n_threads;
     opts.language        = params.language;
+    opts.japanese_dict_path = params.ja_dict.empty() ? default_ja_dict() : params.ja_dict;
     opts.verbose         = params.verbose;
 
     std::unique_ptr<Engine> engine;
@@ -352,6 +391,7 @@ int main(int argc, char ** argv) {
         json body = {
             {"variant", engine->is_multilingual() ? "t3_mtl" : "t3_turbo"},
             {"languages", languages},
+            {"japanese_kanji", engine->japanese_kanji()},
             {"sample_rate", 24000},
             {"gpu", o.n_gpu_layers > 0},
             {"load_ms", load_ms},
