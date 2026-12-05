@@ -13,7 +13,8 @@ public:
     bool load_from_file(const std::string & path);
 
     // Encode text with optional language prefix. Returns token IDs.
-    // Throws std::runtime_error on unsupported language.
+    // Throws std::runtime_error on unsupported language, and
+    // std::invalid_argument on a text the language's rules refuse.
     std::vector<int32_t> encode(const std::string & text,
                                 const std::string & language_id = "") const;
 
@@ -27,7 +28,9 @@ public:
     int32_t unk_id() const;
     int32_t vocab_size() const;
 
-    // Tier-1 language codes handled natively by this build.
+    // Language codes this build tokenizes.  "zh" is rewritten as Cangjie
+    // codes without word segmentation, "ja" accepts kana only (see the
+    // notes in mtl_tokenizer.cpp); "he" and "ru" are not handled.
     static const std::vector<std::string> & supported_languages();
 
     // Full list of language codes the Python reference tokenizer accepts.

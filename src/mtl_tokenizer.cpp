@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "mtl_unicode_tables.inc"
+#include "mtl_cangjie_table.inc"
 
 namespace tts_cpp::chatterbox::detail {
 
@@ -435,6 +436,60 @@ struct json_parser {
     }
 };
 
+// Chinese: each glyph of the Cangjie table becomes its code spelled as
+// `[cj_x]` tokens and closed by `[cj_.]`, as the reference's
+// ChineseCangjieConverter does; everything else passes through.  `s` is
+// already lowercased and NFKD-normalised, like the reference's input.
+//
+// The reference first cuts the text into words with pkuseg and joins them
+// with spaces, so the model was trained with a [SPACE] between words.  No
+// segmenter is included here: this is the reference's own behaviour when
+// pkuseg is not installed.  A caller that segments the text itself gets
+// the reference's tokens exactly (spaces in the input are kept).
+static const char * cangjie_code(uint32_t cp) {
+    size_t lo = 0, hi = k_mtl_cangjie_table_len;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        uint32_t mcp = k_mtl_cangjie_table[mid].cp;
+        if (mcp == cp) return k_mtl_cangjie_table[mid].code;
+        if (mcp < cp) lo = mid + 1;
+        else          hi = mid;
+    }
+    return nullptr;
+}
+
+static std::string cangjie_convert(const std::string & s) {
+    std::string out;
+    out.reserve(s.size() * 8);
+    for (auto cp : utf8_to_cps(s)) {
+        const char * code = cangjie_code(cp);
+        if (!code) {
+            utf8_append(cp, out);
+            continue;
+        }
+        for (const char * c = code; *c; ++c) {
+            out += "[cj_";
+            out.push_back(*c);
+            out.push_back(']');
+        }
+        out += "[cj_.]";
+    }
+    return out;
+}
+
+// Japanese: the reference turns kanji into hiragana with pykakasi and leaves
+// kana as they are.  No kanji dictionary is included here, so text in kana
+// is accepted and kanji are refused: the caller converts them first.  Same
+// range as the reference's is_kanji.  One known difference on kana: pykakasi
+// repeats what precedes a kana iteration mark (U+309D, U+309E, U+30FD,
+// U+30FE); here the mark passes through.
+static bool has_kanji(const std::string & s) {
+    for (auto cp : utf8_to_cps(s)) {
+        if (cp >= 0x4E00 && cp <= 0x9FFF) return true;
+    }
+    return false;
+}
+
 // ---- Tier-1 language lists -------------------------------------------------
 
 } // namespace
@@ -445,7 +500,8 @@ struct json_parser {
 // local-static initialisation.
 const std::vector<std::string> & mtl_tokenizer::supported_languages() {
     static const std::vector<std::string> k_supported = {
-        "en","es","fr","de","it","pt","nl","pl","tr","sv","da","fi","no","el","ms","sw","ar","ko"
+        "en","es","fr","de","it","pt","nl","pl","tr","sv","da","fi","no","el","ms","sw","ar","ko",
+        "hi","zh","ja"
     };
     return k_supported;
 }
@@ -642,12 +698,10 @@ std::vector<int32_t> mtl_tokenizer::encode(const std::string & text,
     std::string txt = text;
 
     if (!language_id.empty()) {
-        if (language_id == "ja" || language_id == "he" || language_id == "ru" ||
-            language_id == "zh" || language_id == "hi") {
+        if (language_id == "he" || language_id == "ru") {
             throw std::runtime_error(
                 "mtl_tokenizer: language '" + language_id + "' requires preprocessing not "
-                "included in this build (pykakasi / dicta / russian_text_stresser / "
-                "Cangjie mapping). Pre-process the text externally before passing it in.");
+                "included in this build (dicta diacritics / russian_text_stresser).");
         }
         if (!is_language_supported(language_id)) {
             throw std::runtime_error("mtl_tokenizer: unsupported language '" + language_id + "'");
@@ -659,7 +713,18 @@ std::vector<int32_t> mtl_tokenizer::encode(const std::string & text,
 
     if (language_id == "ko") {
         txt = korean_normalize(txt);
+    } else if (language_id == "zh") {
+        txt = cangjie_convert(txt);
+    } else if (language_id == "ja") {
+        if (has_kanji(txt)) {
+            // invalid_argument: the text is at fault, not the engine (the
+            // server answers 400).
+            throw std::invalid_argument(
+                "mtl_tokenizer: Japanese text with kanji needs their readings, which this "
+                "build cannot look up: write the text in hiragana and katakana.");
+        }
     }
+    // "hi" needs nothing: the reference has no Hindi step either.
 
     if (!language_id.empty()) {
         txt = std::string("[") + language_id + "]" + txt;

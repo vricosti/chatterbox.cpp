@@ -334,6 +334,9 @@ int main(int argc, char ** argv) {
                 handler(req, res);
             } catch (const bad_request & e) {
                 send_error(res, 400, e.what());
+            } catch (const std::invalid_argument & e) {
+                // A text the tokenizer refuses (Japanese with kanji).
+                send_error(res, 400, e.what());
             } catch (const std::exception & e) {
                 send_error(res, 500, e.what());
             }

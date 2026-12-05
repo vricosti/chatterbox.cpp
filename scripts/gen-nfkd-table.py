@@ -17,7 +17,10 @@ Run once and commit the output. Covers tier-1 language characters:
 Latin-1 Supplement, Latin Extended A/B/Additional, IPA Extensions,
 Spacing Modifier Letters, Combining Diacritics, Greek, Greek Extended,
 Cyrillic, Arabic Presentation Forms, Hangul compatibility jamo,
-Halfwidth/Fullwidth, General Punctuation, Superscripts/Subscripts.
+Halfwidth/Fullwidth, General Punctuation, Superscripts/Subscripts; and for
+Chinese and Japanese the CJK radicals, enclosed and compatibility forms and
+the compatibility ideographs, which NFKD maps to the unified ideographs the
+Cangjie table (scripts/gen-cangjie-table.py) is keyed by.
 
 Hangul syllables (U+AC00..U+D7A3) are decomposed algorithmically at runtime.
 
@@ -44,14 +47,20 @@ RANGES = [
     (0x2100, 0x214F),
     (0x2150, 0x218F),
     (0x2460, 0x24FF),
+    (0x2E80, 0x2FDF),
     (0x3000, 0x303F),
     (0x3040, 0x30FF),
     (0x3130, 0x318F),
+    (0x3190, 0x319F),
+    (0x3200, 0x33FF),
+    (0xF900, 0xFAFF),
     (0xFB00, 0xFB4F),
     (0xFB50, 0xFDFF),
     (0xFE30, 0xFE4F),
     (0xFE70, 0xFEFF),
     (0xFF00, 0xFFEF),
+    (0x1F200, 0x1F2FF),
+    (0x2F800, 0x2FA1F),
 ]
 
 

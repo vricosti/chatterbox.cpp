@@ -490,8 +490,9 @@ static void print_usage(const char * argv0) {
     fprintf(stderr, "  --exaggeration X        Emotion-adv scalar in [0,1] (default: 0.5; t3_mtl only)\n");
     fprintf(stderr, "\n");
     fprintf(stderr, "multilingual (variant=t3_mtl) options:\n");
-    fprintf(stderr, "  --language CODE         Required for t3_mtl GGUFs. Tier-1: en, es, fr, de, it,\n");
-    fprintf(stderr, "                          pt, nl, pl, tr, sv, da, fi, no, el, ms, sw, ar, ko.\n");
+    fprintf(stderr, "  --language CODE         Required for t3_mtl GGUFs: en, es, fr, de, it, pt, nl,\n");
+    fprintf(stderr, "                          pl, tr, sv, da, fi, no, el, ms, sw, ar, ko, hi, zh,\n");
+    fprintf(stderr, "                          ja (kana only: kanji are refused).\n");
     fprintf(stderr, "\n");
     fprintf(stderr, "  --stream-chunk-tokens N Synthesize the wav in streaming chunks of N speech\n");
     fprintf(stderr, "                          tokens each (~1 s audio per 25-token chunk).  With\n");
@@ -1616,14 +1617,14 @@ int tts_cpp_cli_main(int argc, char ** argv) {
                 }
                 if (params.language.empty()) {
                     fprintf(stderr,
-                        "error: t3_mtl variant requires --language CODE (tier-1: en, es, fr,\n"
-                        "       de, it, pt, nl, pl, tr, sv, da, fi, no, el, ms, sw, ar, ko).\n");
+                        "error: t3_mtl variant requires --language CODE (en, es, fr, de, it,\n"
+                        "       pt, nl, pl, tr, sv, da, fi, no, el, ms, sw, ar, ko, hi, zh, ja).\n");
                     return 1;
                 }
                 if (!mtl_tok.is_language_supported(params.language)) {
                     fprintf(stderr,
                         "error: language '%s' is not supported in this build.\n"
-                        "       Supported tier-1 codes: ", params.language.c_str());
+                        "       Supported codes: ", params.language.c_str());
                     for (const auto & l : mtl_tokenizer::supported_languages()) fprintf(stderr, "%s ", l.c_str());
                     fprintf(stderr, "\n");
                     return 1;

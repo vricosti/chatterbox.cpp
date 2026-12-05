@@ -53,10 +53,10 @@ ALLOW_PATTERNS = [
 ]
 
 # All language codes the *Python reference tokenizer* accepts. The C++
-# tokenizer in src/mtl_tokenizer.cpp only honors the tier-1 subset (18
-# of these); the other 5 (ja, he, ru, zh, hi) need external preprocessing
-# (pykakasi / dicta / russian_text_stresser / Cangjie) and hard-error at
-# runtime. See mtl_tokenizer::supported_languages() for the runtime list.
+# tokenizer in src/mtl_tokenizer.cpp handles 21 of them (zh without word
+# segmentation, ja in kana only); he and ru need preprocessing it does not
+# have (dicta / russian_text_stresser) and hard-error at runtime. See
+# mtl_tokenizer::supported_languages() for the runtime list.
 ALL_KNOWN_LANGUAGES = [
     "ar", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi",
     "it", "ja", "ko", "ms", "nl", "no", "pl", "pt", "ru", "sv",
